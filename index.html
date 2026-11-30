@@ -58,7 +58,7 @@ nav button.on{opacity:1;color:var(--acc);border-left-color:var(--acc);font-weigh
 </style>
 </head>
 <body>
-<header><h1>MoreMal<b>未定稿</b></h1><span>點頁角或拖曳翻頁，也可以用鍵盤 ← →；按「放大」看細節</span></header>
+<header><h1>MoreMal<b>未定稿</b></h1><span>點頁角或拖曳翻頁（手機：點右半邊下一頁、左半邊上一頁，或左右滑），也可以用鍵盤 ← →；按「放大」看細節</span></header>
 <div class="stage"><nav id="toc" aria-label="章節"></nav>
 <main><div id="wrap"><div id="book"></div></div><div id="fallback"></div></main></div>
 <div class="bar">
@@ -120,9 +120,23 @@ function sync(i){
 fit();
 if(window.St&&St.PageFlip){
   load(0);
-  pf=new St.PageFlip(book,{width:500,height:Math.round(500*R),size:'stretch',minWidth:60,maxWidth:1600,minHeight:300,maxHeight:2200,showCover:true,usePortrait:false,maxShadowOpacity:.45,mobileScrollSupport:false,flippingTime:700});
+  const coarse=matchMedia('(pointer:coarse)').matches||('ontouchstart' in window);
+  pf=new St.PageFlip(book,{width:500,height:Math.round(500*R),size:'stretch',minWidth:60,maxWidth:1600,minHeight:80,maxHeight:2200,showCover:true,usePortrait:false,maxShadowOpacity:.45,mobileScrollSupport:false,flippingTime:700,useMouseEvents:!coarse});
   pf.loadFromHTML(book.querySelectorAll('.page'));
   pf.on('flip',e=>sync(e.data));
+  if(coarse){
+    // phone/tablet: tap right half = next, left half = previous; swipe left/right to turn
+    let t0=null;
+    wrap.addEventListener('touchstart',e=>{t0=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()}:null},{passive:true});
+    wrap.addEventListener('touchmove',e=>{if(e.touches.length>1)t0=null},{passive:true});
+    wrap.addEventListener('touchend',e=>{
+      if(!t0||e.changedTouches.length!==1)return;
+      const c=e.changedTouches[0],dx=c.clientX-t0.x,dy=c.clientY-t0.y,dt=Date.now()-t0.t;t0=null;
+      const zoomed=window.visualViewport&&visualViewport.scale>1.05;
+      if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.2&&!zoomed){e.preventDefault();dx<0?pf.flipNext('bottom'):pf.flipPrev('bottom');return}
+      if(Math.abs(dx)<12&&Math.abs(dy)<12&&dt<400){e.preventDefault();const r=wrap.getBoundingClientRect();(c.clientX-r.left)>r.width/2?pf.flipNext('bottom'):pf.flipPrev('bottom')}
+    },{passive:false});
+  }
   pf.on('changeOrientation',e=>{portrait=e.data==='portrait';sync(pf.getCurrentPageIndex())});
   window.pfGo=i=>{load(i);pf.turnToPage(i);sync(i)};
   document.getElementById('zoom').onclick=()=>openZoom(pf.getCurrentPageIndex());

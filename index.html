@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MoreMal 未定稿</title>
+<link rel="artifact-thumbnail" href="thumb.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, nocturnal, lets the magazine speak
+   IDEA: the printed magazine lying open on a dark table under one lamp
+   PICTURE: the book itself, as large as the screen allows
+   COLOUR and TYPE: night road black, cover's rose-red accent; Noto Sans TC
+   LAYOUT: slim top bar, book centred, controls and chapter jumps below */
+:root{color-scheme:dark;--bg:#0d0d10;--ink:#ece8e4;--dim:#9b958f;--acc:#d2577a;--line:#2a2a30}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(ellipse at 50% 40%,#1d1c22 0%,var(--bg) 70%);color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;min-height:100vh}
+header{display:flex;align-items:baseline;gap:12px;padding:14px max(4vw,16px) 6px}
+header h1{margin:0;font-size:20px;letter-spacing:.02em}
+header h1 b{color:var(--acc);font-weight:700;margin-left:6px}
+header span{color:var(--dim);font-size:13px}
+main{flex:1;display:flex;align-items:center;justify-content:center;padding:8px 6px}
+#wrap{position:relative;filter:drop-shadow(0 24px 40px rgba(0,0,0,.6))}
+.page{background:#faf9f7;overflow:hidden}
+.page img{width:100%;height:100%;object-fit:cover;display:block;user-select:none;-webkit-user-drag:none}
+.bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:8px 16px 4px}
+button{font:inherit;color:var(--ink);background:#1c1b21;border:1px solid var(--line);border-radius:999px;min-height:44px;min-width:44px;padding:0 16px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#lbl{min-width:9em;text-align:center;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+#rng{width:min(420px,60vw);accent-color:var(--acc);height:44px}
+nav{display:flex;gap:8px;overflow-x:auto;padding:6px max(4vw,16px) 16px;justify-content:safe center;scrollbar-width:thin}
+nav button{flex:none;font-size:13px;min-height:36px;padding:0 12px;color:var(--dim)}
+nav button.on{color:var(--ink);border-color:var(--acc)}
+.hint{color:var(--dim);font-size:13px;text-align:center;padding-bottom:10px}
+#fallback{display:none;overflow-x:auto;scroll-snap-type:x mandatory;display:none;gap:12px;width:100%}
+#fallback img{scroll-snap-align:center;height:75vh;flex:none}
+#zv{position:fixed;inset:0;background:rgba(8,8,10,.97);z-index:50;display:none;flex-direction:column}
+#zv.on{display:flex}
+#zbar{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px;flex-wrap:wrap}
+#zpct{min-width:4em;text-align:center;color:var(--dim);font-variant-numeric:tabular-nums}
+#zbox{flex:1;overflow:auto;touch-action:pan-x pan-y;cursor:grab}
+#zbox.drag{cursor:grabbing}
+#zin{display:flex;margin:auto;width:max-content;padding:12px}
+#zin img{display:block;height:auto;user-select:none;-webkit-user-drag:none;background:#faf9f7}
+#zv .tip{color:var(--dim);font-size:13px;text-align:center;padding:0 8px 8px}
+@media(max-width:600px){header span{display:none}#rng{width:100%}.hint{display:none}}
+</style>
+</head>
+<body>
+<header><h1>MoreMal<b>未定稿</b></h1><span>點頁角或拖曳翻頁，也可以用鍵盤 ← →；按「放大」看細節</span></header>
+<main><div id="wrap"><div id="book"></div></div><div id="fallback"></div></main>
+<div class="bar">
+  <button id="prev" aria-label="上一頁">‹</button>
+  <div id="lbl">封面</div>
+  <button id="next" aria-label="下一頁">›</button>
+  <input id="rng" type="range" min="0" value="0" aria-label="跳到頁面">
+  <button id="zoom">放大</button>
+  <button id="fs">全螢幕</button>
+</div>
+<nav id="toc"></nav>
+<div id="zv" role="dialog" aria-label="放大檢視">
+  <div id="zbar"><button id="zout" aria-label="縮小">－</button><span id="zpct">100%</span><button id="zplus" aria-label="放大">＋</button><button id="zfit">符合畫面</button><button id="zprev" aria-label="上一頁">‹</button><button id="znext" aria-label="下一頁">›</button><button id="zclose">關閉</button></div>
+  <div id="zbox"><div id="zin"></div></div>
+  <div class="tip">拖曳移動・雙擊放大・Ctrl＋滾輪或雙指縮放・Esc 關閉</div>
+</div>
+<script src="pageflip.js"></script>
+<script>
+{
+const N=108, R=1362/1004;
+// book order: front cover, blank, 1..108, blank, back cover (page 1 sits on the right, as in print)
+const src=['p/front-c.jpg','p/blank.jpg'];
+for(let i=1;i<=N;i++)src.push('p/x-'+String(i).padStart(3,'0')+'.jpg');
+src.push('p/blank.jpg','p/back-c.jpg');
+const T=src.length;
+const chapters=[['目錄',2],['前言',4],['選文組？還是選理組？',10],['那些已經走在社會裡的人',34],['關於新竹',52],['在新竹找自己的一百種生活',65],['現實出走計劃',88],['關於人生的提問',99],['封底',null]];
+const idxOf=p=>p==null?T-1:p+1;
+const book=document.getElementById('book'),wrap=document.getElementById('wrap');
+book.innerHTML=src.map((s,i)=>`<div class="page"${i===0||i===T-1?' data-density="hard"':''}><img alt="${i===0?'封面':i===T-1?'封底':''}" data-src="${s}"></div>`).join('');
+const imgs=[...book.querySelectorAll('img')];
+const load=c=>{for(let i=Math.max(0,c-4);i<=Math.min(T-1,c+6);i++){const m=imgs[i];if(!m.src)m.src=m.dataset.src}};
+const label=i=>{
+  if(i===0)return'封面';if(i>=T-1)return'封底';
+  const pn=j=>(j>=2&&j<=N+1)?j-1:null;
+  const a=pn(i),b=pn(i+1);
+  if(portrait)return a?`第 ${a} 頁 / ${N}`:(i===T-2?'封底內頁':'封面內頁');
+  const L=i%2?i:i-1, x=pn(L),y=pn(L+1);
+  if(x&&y)return`第 ${x}–${y} 頁 / ${N}`;
+  return`第 ${x||y} 頁 / ${N}`;
+};
+const lbl=document.getElementById('lbl'),rng=document.getElementById('rng'),toc=document.getElementById('toc');
+rng.max=T-1;
+toc.innerHTML=chapters.map(([n,p])=>`<button data-i="${idxOf(p)}">${n}</button>`).join('');
+let portrait=false,pf=null;
+function fit(){
+  const availH=Math.max(260,innerHeight-(document.querySelector('header').offsetHeight+document.querySelector('.bar').offsetHeight+toc.offsetHeight+40));
+  const vw=innerWidth-12;
+  const W=Math.min(vw,availH/R*2);
+  portrait=false;
+  const H=W/2*R;
+  wrap.style.width=W+'px';wrap.style.height=H+'px';
+}
+function sync(i){
+  load(i);lbl.textContent=label(i);rng.value=i;
+  let cur=null;for(const b of toc.children){if(+b.dataset.i<=i+(portrait?0:1))cur=b}
+  for(const b of toc.children)b.classList.toggle('on',b===cur);
+}
+fit();
+if(window.St&&St.PageFlip){
+  load(0);
+  pf=new St.PageFlip(book,{width:500,height:Math.round(500*R),size:'stretch',minWidth:60,maxWidth:1600,minHeight:300,maxHeight:2200,showCover:true,usePortrait:false,maxShadowOpacity:.45,mobileScrollSupport:false,flippingTime:700});
+  pf.loadFromHTML(book.querySelectorAll('.page'));
+  pf.on('flip',e=>sync(e.data));
+  pf.on('changeOrientation',e=>{portrait=e.data==='portrait';sync(pf.getCurrentPageIndex())});
+  window.pfGo=i=>{load(i);pf.turnToPage(i);sync(i)};
+  document.getElementById('zoom').onclick=()=>openZoom(pf.getCurrentPageIndex());
+  const go=i=>{i=Math.max(0,Math.min(T-1,i));load(i);pf.flip(i)};
+  document.getElementById('prev').onclick=()=>pf.flipPrev();
+  document.getElementById('next').onclick=()=>pf.flipNext();
+  rng.oninput=()=>{load(+rng.value);lbl.textContent=label(+rng.value)};
+  rng.onchange=()=>{const i=+rng.value;load(i);pf.turnToPage(i);sync(i)};
+  toc.onclick=e=>{const b=e.target.closest('button');if(b){const i=+b.dataset.i;load(i);pf.turnToPage(i);sync(i)}};
+  addEventListener('keydown',e=>{if(e.target===rng||document.getElementById('zv').classList.contains('on'))return;if(e.key==='ArrowRight')pf.flipNext();if(e.key==='ArrowLeft')pf.flipPrev()});
+  let t;addEventListener('resize',()=>{clearTimeout(t);t=setTimeout(()=>{fit();pf.update&&pf.update()},120)});
+  sync(0);
+}else{
+  // fallback: simple swipe strip if the flip library fails
+  wrap.style.display='none';const f=document.getElementById('fallback');f.style.display='flex';
+  f.innerHTML=src.map(s=>`<img loading="lazy" src="${s}" alt="">`).join('');
+  const step=d=>f.scrollBy({left:d*f.clientWidth*.8,behavior:'smooth'});
+  document.getElementById('prev').onclick=()=>step(-1);document.getElementById('next').onclick=()=>step(1);
+  rng.style.display='none';toc.style.display='none';lbl.textContent='左右滑動瀏覽';
+}
+
+{
+const zv=document.getElementById('zv'),zbox=document.getElementById('zbox'),zin=document.getElementById('zin'),zpct=document.getElementById('zpct');
+const hi=s=>s.replace('p/','z/');
+let zs=1,base=1,cur=0;
+const spread=i=>{const T=src.length;if(i<=0)return[0];if(i>=T-1)return[T-1];const L=i%2?i:i-1;return[L,L+1].filter(j=>j>0&&j<T-1)};
+function fitBase(){const n=zin.children.length||1;const bw=zbox.clientWidth-24,bh=zbox.clientHeight-24;base=Math.min(bw/(n*1004),bh/1362)}
+function apply(cx,cy){
+  const ow=zin.scrollWidth,oh=zin.scrollHeight;
+  cx=cx??zbox.clientWidth/2;cy=cy??zbox.clientHeight/2;
+  const fx=(zbox.scrollLeft+cx)/ow,fy=(zbox.scrollTop+cy)/oh;
+  for(const m of zin.children)m.style.width=Math.round(1004*base*zs)+'px';
+  zpct.textContent=Math.round(zs*100)+'%';
+  zbox.scrollLeft=fx*zin.scrollWidth-cx;zbox.scrollTop=fy*zin.scrollHeight-cy;
+}
+const setZ=(z,cx,cy)=>{zs=Math.max(1,Math.min(5,z));apply(cx,cy)};
+function show(i){
+  cur=i;zin.innerHTML=spread(i).map(j=>`<img alt="" src="${hi(src[j])}">`).join('');
+  fitBase();zs=Math.max(zs,1);apply();
+}
+window.openZoom=i=>{zv.classList.add('on');zs=1;show(i);zbox.scrollTo(0,0)};
+const close=()=>zv.classList.remove('on');
+document.getElementById('zclose').onclick=close;
+document.getElementById('zplus').onclick=()=>setZ(zs*1.4);
+document.getElementById('zout').onclick=()=>setZ(zs/1.4);
+document.getElementById('zfit').onclick=()=>setZ(1);
+const step=d=>{const sp=spread(cur);let n=d>0?sp[sp.length-1]+1:sp[0]-1;n=Math.max(0,Math.min(src.length-1,n));show(n);zbox.scrollTo(0,0);if(window.pfGo)pfGo(n)};
+document.getElementById('zprev').onclick=()=>step(-1);
+document.getElementById('znext').onclick=()=>step(1);
+addEventListener('keydown',e=>{if(!zv.classList.contains('on'))return;e.stopImmediatePropagation();if(e.key==='Escape')close();if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1);if(e.key==='+'||e.key==='=')setZ(zs*1.4);if(e.key==='-')setZ(zs/1.4)},true);
+zbox.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();const r=zbox.getBoundingClientRect();setZ(zs*Math.exp(-e.deltaY*.002),e.clientX-r.left,e.clientY-r.top)}},{passive:false});
+zbox.addEventListener('dblclick',e=>{const r=zbox.getBoundingClientRect();setZ(zs>1.2?1:2.5,e.clientX-r.left,e.clientY-r.top)});
+const pts=new Map();let pinch=null,drag=null;
+zbox.addEventListener('pointerdown',e=>{pts.set(e.pointerId,e);if(pts.size===2){const[a,b]=[...pts.values()];pinch={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),z:zs};drag=null}else if(e.pointerType==='mouse'){drag={x:e.clientX,y:e.clientY,l:zbox.scrollLeft,t:zbox.scrollTop};zbox.classList.add('drag')}});
+zbox.addEventListener('pointermove',e=>{if(pts.has(e.pointerId))pts.set(e.pointerId,e);if(pinch&&pts.size===2){const[a,b]=[...pts.values()];const r=zbox.getBoundingClientRect();setZ(pinch.z*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/pinch.d,(a.clientX+b.clientX)/2-r.left,(a.clientY+b.clientY)/2-r.top)}else if(drag){zbox.scrollLeft=drag.l-(e.clientX-drag.x);zbox.scrollTop=drag.t-(e.clientY-drag.y)}});
+const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;drag=null;zbox.classList.remove('drag')};
+zbox.addEventListener('pointerup',up);zbox.addEventListener('pointercancel',up);
+zbox.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
+addEventListener('resize',()=>{if(zv.classList.contains('on')){fitBase();apply()}});
+}
+document.getElementById('fs').onclick=async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch(e){}};
+document.addEventListener('fullscreenchange',()=>{document.getElementById('fs').textContent=document.fullscreenElement?'離開全螢幕':'全螢幕';setTimeout(()=>{fit();pf&&pf.update&&pf.update()},150)});
+}
+</script>
+</body>
+</html>

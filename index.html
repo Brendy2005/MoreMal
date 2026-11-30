@@ -166,7 +166,7 @@ const spread=i=>{const T=src.length;if(i<=0)return[0];if(i>=T-1)return[T-1];cons
 function fitBase(){const n=zin.children.length||1;const bw=zbox.clientWidth-24,bh=zbox.clientHeight-24;base=Math.min(bw/(n*1004),bh/1362)}
 function apply(cx,cy){
   const ow=zin.scrollWidth,oh=zin.scrollHeight;
-  cx=cx??zbox.clientWidth/2;cy=cy??zbox.clientHeight/2;
+  if(cx==null)cx=zbox.clientWidth/2;if(cy==null)cy=zbox.clientHeight/2;
   const fx=(zbox.scrollLeft+cx)/ow,fy=(zbox.scrollTop+cy)/oh;
   for(const m of zin.children)m.style.width=Math.round(1004*base*zs)+'px';
   zpct.textContent=Math.round(zs*100)+'%';

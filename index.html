@@ -31,9 +31,14 @@ button:hover{border-color:var(--acc)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #lbl{min-width:9em;text-align:center;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
 #rng{width:min(420px,60vw);accent-color:var(--acc);height:44px}
-nav{display:flex;gap:8px;overflow-x:auto;padding:6px max(4vw,16px) 16px;justify-content:safe center;scrollbar-width:thin}
-nav button{flex:none;font-size:13px;min-height:36px;padding:0 12px;color:var(--dim)}
-nav button.on{color:var(--ink);border-color:var(--acc)}
+.stage{flex:1;display:flex;min-height:0}
+.stage main{flex:1}
+nav{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:12px 4px 12px max(2vw,12px);flex:none;width:200px}
+nav button{flex:none;font-size:14px;min-height:40px;padding:6px 12px;text-align:left;background:none;border:0;border-left:2px solid transparent;border-radius:0;color:var(--ink);opacity:.32;line-height:1.35;transition:opacity .25s,color .25s,border-color .25s}
+nav button:hover{opacity:.7;border-color:transparent}
+nav button.on{opacity:1;color:var(--acc);border-left-color:var(--acc);font-weight:700}
+@media(max-width:760px){.stage{flex-direction:column-reverse}nav{flex-direction:row;width:auto;overflow-x:auto;padding:4px 12px 12px;justify-content:flex-start;gap:4px}nav button{border-left:0;border-bottom:2px solid transparent;padding:6px 10px;font-size:13px}nav button.on{border-bottom-color:var(--acc)}}
+@media(prefers-reduced-motion:reduce){nav button{transition:none}}
 .hint{color:var(--dim);font-size:13px;text-align:center;padding-bottom:10px}
 #fallback{display:none;overflow-x:auto;scroll-snap-type:x mandatory;display:none;gap:12px;width:100%}
 #fallback img{scroll-snap-align:center;height:75vh;flex:none}
@@ -51,7 +56,8 @@ nav button.on{color:var(--ink);border-color:var(--acc)}
 </head>
 <body>
 <header><h1>MoreMal<b>未定稿</b></h1><span>點頁角或拖曳翻頁，也可以用鍵盤 ← →；按「放大」看細節</span></header>
-<main><div id="wrap"><div id="book"></div></div><div id="fallback"></div></main>
+<div class="stage"><nav id="toc" aria-label="章節"></nav>
+<main><div id="wrap"><div id="book"></div></div><div id="fallback"></div></main></div>
 <div class="bar">
   <button id="prev" aria-label="上一頁">‹</button>
   <div id="lbl">封面</div>
@@ -60,7 +66,6 @@ nav button.on{color:var(--ink);border-color:var(--acc)}
   <button id="zoom">放大</button>
   <button id="fs">全螢幕</button>
 </div>
-<nav id="toc"></nav>
 <div id="zv" role="dialog" aria-label="放大檢視">
   <div id="zbar"><button id="zout" aria-label="縮小">－</button><span id="zpct">100%</span><button id="zplus" aria-label="放大">＋</button><button id="zfit">符合畫面</button><button id="zprev" aria-label="上一頁">‹</button><button id="znext" aria-label="下一頁">›</button><button id="zclose">關閉</button></div>
   <div id="zbox"><div id="zin"></div></div>
@@ -95,8 +100,9 @@ rng.max=T-1;
 toc.innerHTML=chapters.map(([n,p])=>`<button data-i="${idxOf(p)}">${n}</button>`).join('');
 let portrait=false,pf=null;
 function fit(){
-  const availH=Math.max(260,innerHeight-(document.querySelector('header').offsetHeight+document.querySelector('.bar').offsetHeight+toc.offsetHeight+40));
-  const vw=innerWidth-12;
+  const side=innerWidth>760;
+  const availH=Math.max(260,innerHeight-(document.querySelector('header').offsetHeight+document.querySelector('.bar').offsetHeight+(side?0:toc.offsetHeight)+40));
+  const vw=innerWidth-12-(side?toc.offsetWidth:0);
   const W=Math.min(vw,availH/R*2);
   portrait=false;
   const H=W/2*R;
